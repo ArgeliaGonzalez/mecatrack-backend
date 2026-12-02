@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
 
 @Repository
@@ -83,7 +84,11 @@ public class ImportacionRepository {
                     .executeUpdate();
         }
 
-        int asistencias = fila.getAsistenciaPorcentaje()
+        BigDecimal asistPctSafe = fila.getAsistenciaPorcentaje() != null
+                ? fila.getAsistenciaPorcentaje()
+                : BigDecimal.ZERO;
+
+        int asistencias = asistPctSafe
                 .multiply(BigDecimal.valueOf(32))
                 .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP)
                 .intValue();
@@ -110,7 +115,7 @@ public class ImportacionRepository {
                     .setParameter("idGrupo", idMateriaGrupo)
                     .setParameter("asist", asistencias)
                     .setParameter("aus", ausencias)
-                    .setParameter("asistPct", fila.getAsistenciaPorcentaje())
+                    .setParameter("asistPct", asistPctSafe)
                     .setParameter("prom", promedio)
                     .setParameter("rep", reprobadas)
                     .setParameter("riesgo", nivelRiesgo)
@@ -133,7 +138,7 @@ public class ImportacionRepository {
                     """)
                     .setParameter("asist", asistencias)
                     .setParameter("aus", ausencias)
-                    .setParameter("asistPct", fila.getAsistenciaPorcentaje())
+                    .setParameter("asistPct", asistPctSafe)
                     .setParameter("prom", promedio)
                     .setParameter("rep", reprobadas)
                     .setParameter("riesgo", nivelRiesgo)
@@ -141,7 +146,14 @@ public class ImportacionRepository {
                     .executeUpdate();
         }
 
-        List<BigDecimal> calificaciones = List.of(fila.getUnidad1(), fila.getUnidad2(), fila.getUnidad3());
+        List<BigDecimal> calificaciones = Arrays.asList(
+                fila.getUnidad1(),
+                fila.getUnidad2(),
+                fila.getUnidad3(),
+                fila.getUnidad4(),
+                fila.getUnidad5(),
+                fila.getUnidad6()
+        );
 
         @SuppressWarnings("unchecked")
         List<Object> unidadesRaw = em.createNativeQuery(
@@ -152,8 +164,11 @@ public class ImportacionRepository {
         List<Integer> idsUnidades = unidadesRaw.stream().map(x -> ((Number) x).intValue()).toList();
 
         for (int i = 0; i < calificaciones.size() && i < idsUnidades.size(); i++) {
-            Integer idUnidad = idsUnidades.get(i);
             BigDecimal cal = calificaciones.get(i);
+            if (cal == null) {
+                continue;
+            }
+            Integer idUnidad = idsUnidades.get(i);
             int aprobada = cal.compareTo(BigDecimal.valueOf(70)) >= 0 ? 1 : 0;
 
             int updated = em.createNativeQuery("""

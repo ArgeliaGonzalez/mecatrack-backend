@@ -29,6 +29,7 @@ public class RiesgoMapper {
                         a.getGrupoSemestre(),
                         a.getNivelRiesgo(),
                         a.getPromedio(),
+                        null, null, null, null, null, null,
                         a.getAsistenciaPorcentaje(),
                         a.getUnidadesReprobadas()
                 ))

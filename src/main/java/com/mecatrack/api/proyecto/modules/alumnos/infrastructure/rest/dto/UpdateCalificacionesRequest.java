@@ -1,11 +1,13 @@
 package com.mecatrack.api.proyecto.modules.alumnos.infrastructure.rest.dto;
 
-import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 
 public record UpdateCalificacionesRequest(
-        @NotNull BigDecimal unidad1,
-        @NotNull BigDecimal unidad2,
-        @NotNull BigDecimal unidad3,
-        @NotNull BigDecimal asistenciaPorcentaje
+        BigDecimal unidad1,
+        BigDecimal unidad2,
+        BigDecimal unidad3,
+        BigDecimal unidad4,
+        BigDecimal unidad5,
+        BigDecimal unidad6,
+        BigDecimal asistenciaPorcentaje
 ) {}

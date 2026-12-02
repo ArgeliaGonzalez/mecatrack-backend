@@ -11,7 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class ConfirmarImportacionUseCase {
@@ -34,13 +36,26 @@ public class ConfirmarImportacionUseCase {
         int procesados = 0;
         for (var filaReq : req.filas()) {
             FilaImportacionAlumno fila = mapper.toFilaDomain(filaReq);
-            List<BigDecimal> unidades = List.of(fila.getUnidad1(), fila.getUnidad2(), fila.getUnidad3());
+            List<BigDecimal> unidades = Arrays.asList(
+                    fila.getUnidad1(),
+                    fila.getUnidad2(),
+                    fila.getUnidad3(),
+                    fila.getUnidad4(),
+                    fila.getUnidad5(),
+                    fila.getUnidad6()
+            );
 
-            BigDecimal promedio = unidades.stream()
+            List<BigDecimal> capturadas = unidades.stream()
+                    .filter(Objects::nonNull)
+                    .toList();
+
+            BigDecimal promedio = capturadas.isEmpty()
+                    ? BigDecimal.ZERO
+                    : capturadas.stream()
                     .reduce(BigDecimal.ZERO, BigDecimal::add)
-                    .divide(BigDecimal.valueOf(3), 2, RoundingMode.HALF_UP);
+                    .divide(BigDecimal.valueOf(capturadas.size()), 2, RoundingMode.HALF_UP);
 
-            int reprobadas = (int) unidades.stream()
+            int reprobadas = (int) capturadas.stream()
                     .filter(u -> u.compareTo(BigDecimal.valueOf(70)) < 0)
                     .count();
 
@@ -62,10 +77,13 @@ public class ConfirmarImportacionUseCase {
     }
 
     private String calcularRiesgo(BigDecimal promedio, BigDecimal asistencia, int reprobadas) {
-        if (reprobadas >= 2 || promedio.compareTo(BigDecimal.valueOf(70)) < 0 || asistencia.compareTo(BigDecimal.valueOf(75)) < 0) {
+        BigDecimal promSafe = promedio != null ? promedio : BigDecimal.ZERO;
+        BigDecimal asistSafe = asistencia != null ? asistencia : BigDecimal.ZERO;
+
+        if (reprobadas >= 2 || promSafe.compareTo(BigDecimal.valueOf(70)) < 0 || asistSafe.compareTo(BigDecimal.valueOf(75)) < 0) {
             return "Alto";
         }
-        if (reprobadas == 1 || asistencia.compareTo(BigDecimal.valueOf(80)) < 0 || promedio.compareTo(BigDecimal.valueOf(80)) < 0) {
+        if (reprobadas == 1 || asistSafe.compareTo(BigDecimal.valueOf(80)) < 0 || promSafe.compareTo(BigDecimal.valueOf(80)) < 0) {
             return "Medio";
         }
         return "Bajo";

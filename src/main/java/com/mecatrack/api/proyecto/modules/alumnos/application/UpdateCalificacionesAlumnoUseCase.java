@@ -10,7 +10,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class UpdateCalificacionesAlumnoUseCase {
@@ -25,19 +27,35 @@ public class UpdateCalificacionesAlumnoUseCase {
 
     @Transactional
     public AlumnoResumenResponse execute(Integer idInscripcion, UpdateCalificacionesRequest req) {
-        List<BigDecimal> unidades = List.of(req.unidad1(), req.unidad2(), req.unidad3());
-        BigDecimal promedio = unidades.stream()
-                .reduce(BigDecimal.ZERO, BigDecimal::add)
-                .divide(BigDecimal.valueOf(3), 2, RoundingMode.HALF_UP);
+        List<BigDecimal> unidades = Arrays.asList(
+                req.unidad1(),
+                req.unidad2(),
+                req.unidad3(),
+                req.unidad4(),
+                req.unidad5(),
+                req.unidad6()
+        );
 
-        int reprobadas = (int) unidades.stream()
+        List<BigDecimal> capturadas = unidades.stream()
+                .filter(Objects::nonNull)
+                .toList();
+
+        BigDecimal promedio = capturadas.isEmpty()
+                ? BigDecimal.ZERO
+                : capturadas.stream()
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .divide(BigDecimal.valueOf(capturadas.size()), 2, RoundingMode.HALF_UP);
+
+        int reprobadas = (int) capturadas.stream()
                 .filter(u -> u.compareTo(BigDecimal.valueOf(70)) < 0)
                 .count();
 
+        BigDecimal asistSafe = req.asistenciaPorcentaje() != null ? req.asistenciaPorcentaje() : BigDecimal.ZERO;
+
         String riesgo;
-        if (reprobadas >= 2 || promedio.compareTo(BigDecimal.valueOf(70)) < 0 || req.asistenciaPorcentaje().compareTo(BigDecimal.valueOf(75)) < 0) {
+        if (reprobadas >= 2 || promedio.compareTo(BigDecimal.valueOf(70)) < 0 || asistSafe.compareTo(BigDecimal.valueOf(75)) < 0) {
             riesgo = "Alto";
-        } else if (reprobadas == 1 || req.asistenciaPorcentaje().compareTo(BigDecimal.valueOf(80)) < 0 || promedio.compareTo(BigDecimal.valueOf(80)) < 0) {
+        } else if (reprobadas == 1 || asistSafe.compareTo(BigDecimal.valueOf(80)) < 0 || promedio.compareTo(BigDecimal.valueOf(80)) < 0) {
             riesgo = "Medio";
         } else {
             riesgo = "Bajo";

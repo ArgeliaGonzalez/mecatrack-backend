@@ -10,7 +10,9 @@ import org.springframework.stereotype.Repository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Repository
@@ -20,7 +22,7 @@ public class AlumnoRepository {
     private EntityManager em;
 
     public List<AlumnoResumen> findByGrupoFiltros(Integer idMateriaGrupo, String riesgo, String q) {
-        StringBuilder jpql = new StringBuilder("""
+        StringBuilder sql = new StringBuilder("""
                 SELECT im.IdInscripcion, a.IdAlumno, a.Matricula, a.NombreCompleto, mg.GrupoSemestre,
                        im.AsistenciaPorcentaje, im.PromedioParcial, im.UnidadesReprobadas, im.NivelRiesgo
                 FROM InscripcionesMateria im
@@ -31,21 +33,21 @@ public class AlumnoRepository {
 
         if (riesgo != null && !riesgo.isBlank() && !"Todos".equalsIgnoreCase(riesgo)) {
             if ("En riesgo".equalsIgnoreCase(riesgo) || "Van mal".equalsIgnoreCase(riesgo)) {
-                jpql.append(" AND im.NivelRiesgo IN ('Alto', 'Medio') ");
+                sql.append(" AND im.NivelRiesgo IN ('Alto', 'Medio') ");
             } else if ("Aprobados".equalsIgnoreCase(riesgo) || "Van bien".equalsIgnoreCase(riesgo)) {
-                jpql.append(" AND im.NivelRiesgo = 'Bajo' ");
+                sql.append(" AND im.NivelRiesgo = 'Bajo' ");
             } else {
-                jpql.append(" AND im.NivelRiesgo = :riesgo ");
+                sql.append(" AND im.NivelRiesgo = :riesgo ");
             }
         }
 
         if (q != null && !q.isBlank()) {
-            jpql.append(" AND (LOWER(a.NombreCompleto) LIKE LOWER(:q) OR LOWER(a.Matricula) LIKE LOWER(:q)) ");
+            sql.append(" AND (LOWER(a.NombreCompleto) LIKE LOWER(:q) OR LOWER(a.Matricula) LIKE LOWER(:q)) ");
         }
 
-        jpql.append(" ORDER BY a.NombreCompleto ASC ");
+        sql.append(" ORDER BY a.NombreCompleto ASC ");
 
-        var query = em.createNativeQuery(jpql.toString()).setParameter("idGrupo", idMateriaGrupo);
+        var query = em.createNativeQuery(sql.toString()).setParameter("idGrupo", idMateriaGrupo);
 
         if (riesgo != null && !riesgo.isBlank()
                 && !"Todos".equalsIgnoreCase(riesgo)
@@ -63,17 +65,22 @@ public class AlumnoRepository {
         @SuppressWarnings("unchecked")
         List<Object[]> rows = query.getResultList();
 
-        return rows.stream().map(r -> new AlumnoResumen(
-                ((Number) r[0]).intValue(),
-                ((Number) r[1]).intValue(),
-                (String) r[2],
-                (String) r[3],
-                (String) r[4],
-                r[5] != null ? (BigDecimal) r[5] : BigDecimal.ZERO,
-                r[6] != null ? (BigDecimal) r[6] : BigDecimal.ZERO,
-                r[7] != null ? ((Number) r[7]).intValue() : 0,
-                r[8] != null ? r[8].toString() : "Bajo"
-        )).toList();
+        return rows.stream().map(r -> {
+            Integer idInscripcion = ((Number) r[0]).intValue();
+            BigDecimal[] u = getUnidadesMapa(idInscripcion);
+            return new AlumnoResumen(
+                    idInscripcion,
+                    ((Number) r[1]).intValue(),
+                    (String) r[2],
+                    (String) r[3],
+                    (String) r[4],
+                    r[5] != null ? (BigDecimal) r[5] : BigDecimal.ZERO,
+                    r[6] != null ? (BigDecimal) r[6] : BigDecimal.ZERO,
+                    u[0], u[1], u[2], u[3], u[4], u[5],
+                    r[7] != null ? ((Number) r[7]).intValue() : 0,
+                    r[8] != null ? r[8].toString() : "Bajo"
+            );
+        }).toList();
     }
 
     public AlumnoResumen insertManual(
@@ -107,7 +114,8 @@ public class AlumnoRepository {
             idAlumno = ((Number) existing.get(0)).intValue();
         }
 
-        int asistencias = asistenciaPorcentaje.multiply(BigDecimal.valueOf(32))
+        BigDecimal asistPctSafe = asistenciaPorcentaje != null ? asistenciaPorcentaje : BigDecimal.ZERO;
+        int asistencias = asistPctSafe.multiply(BigDecimal.valueOf(32))
                 .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP).intValue();
         int ausencias = Math.max(0, 32 - asistencias);
 
@@ -121,7 +129,7 @@ public class AlumnoRepository {
                 .setParameter("idGrupo", idMateriaGrupo)
                 .setParameter("asist", asistencias)
                 .setParameter("aus", ausencias)
-                .setParameter("asistPct", asistenciaPorcentaje)
+                .setParameter("asistPct", asistPctSafe)
                 .setParameter("prom", promedio)
                 .setParameter("rep", reprobadas)
                 .setParameter("riesgo", nivelRiesgo)
@@ -136,9 +144,13 @@ public class AlumnoRepository {
                 .setParameter("idGrupo", idMateriaGrupo)
                 .getSingleResult();
 
+        BigDecimal[] u = getUnidadesMapa(idInscripcion);
+
         return new AlumnoResumen(
                 idInscripcion, idAlumno, matricula, nombreCompleto, grupo,
-                asistenciaPorcentaje, promedio, reprobadas, nivelRiesgo
+                asistPctSafe, promedio,
+                u[0], u[1], u[2], u[3], u[4], u[5],
+                reprobadas, nivelRiesgo
         );
     }
 
@@ -161,7 +173,8 @@ public class AlumnoRepository {
         }
 
         Integer idMateriaGrupo = ((Number) grupoRows.get(0)).intValue();
-        int asistencias = asistenciaPorcentaje.multiply(BigDecimal.valueOf(32))
+        BigDecimal asistPctSafe = asistenciaPorcentaje != null ? asistenciaPorcentaje : BigDecimal.ZERO;
+        int asistencias = asistPctSafe.multiply(BigDecimal.valueOf(32))
                 .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP).intValue();
         int ausencias = Math.max(0, 32 - asistencias);
 
@@ -178,7 +191,7 @@ public class AlumnoRepository {
                 """)
                 .setParameter("asist", asistencias)
                 .setParameter("aus", ausencias)
-                .setParameter("asistPct", asistenciaPorcentaje)
+                .setParameter("asistPct", asistPctSafe)
                 .setParameter("prom", promedio)
                 .setParameter("rep", reprobadas)
                 .setParameter("riesgo", nivelRiesgo)
@@ -204,6 +217,8 @@ public class AlumnoRepository {
         }
 
         Object[] r = resRows.get(0);
+        BigDecimal[] u = getUnidadesMapa(idInscripcion);
+
         return Optional.of(new AlumnoResumen(
                 ((Number) r[0]).intValue(),
                 ((Number) r[1]).intValue(),
@@ -212,12 +227,17 @@ public class AlumnoRepository {
                 (String) r[4],
                 r[5] != null ? (BigDecimal) r[5] : BigDecimal.ZERO,
                 r[6] != null ? (BigDecimal) r[6] : BigDecimal.ZERO,
+                u[0], u[1], u[2], u[3], u[4], u[5],
                 r[7] != null ? ((Number) r[7]).intValue() : 0,
                 r[8] != null ? r[8].toString() : "Bajo"
         ));
     }
 
     private void upsertUnidades(Integer idMateriaGrupo, Integer idInscripcion, List<BigDecimal> unidades) {
+        if (unidades == null || unidades.isEmpty()) {
+            return;
+        }
+
         @SuppressWarnings("unchecked")
         List<Object> idsRaw = em.createNativeQuery(
                         "SELECT IdUnidad FROM UnidadesMateria WHERE IdMateriaGrupo = :idGrupo ORDER BY NumeroUnidad ASC")
@@ -227,8 +247,11 @@ public class AlumnoRepository {
         List<Integer> idsUnidades = idsRaw.stream().map(x -> ((Number) x).intValue()).toList();
 
         for (int i = 0; i < unidades.size() && i < idsUnidades.size(); i++) {
-            Integer idUnidad = idsUnidades.get(i);
             BigDecimal cal = unidades.get(i);
+            if (cal == null) {
+                continue;
+            }
+            Integer idUnidad = idsUnidades.get(i);
             int aprobada = cal.compareTo(BigDecimal.valueOf(70)) >= 0 ? 1 : 0;
 
             int updated = em.createNativeQuery("""
@@ -256,6 +279,30 @@ public class AlumnoRepository {
         }
     }
 
+    private BigDecimal[] getUnidadesMapa(Integer idInscripcion) {
+        BigDecimal[] result = new BigDecimal[6];
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = em.createNativeQuery("""
+                SELECT um.NumeroUnidad, cu.Calificacion
+                FROM CalificacionesUnidad cu
+                JOIN UnidadesMateria um ON um.IdUnidad = cu.IdUnidad
+                WHERE cu.IdInscripcion = :idIns
+                """)
+                .setParameter("idIns", idInscripcion)
+                .getResultList();
+
+        Map<Integer, BigDecimal> porNumero = new HashMap<>();
+        for (Object[] row : rows) {
+            if (row[0] != null && row[1] != null) {
+                porNumero.put(((Number) row[0]).intValue(), (BigDecimal) row[1]);
+            }
+        }
+        for (int i = 0; i < 6; i++) {
+            result[i] = porNumero.get(i + 1);
+        }
+        return result;
+    }
+
     public Optional<AlumnoFicha> findFichaByInscripcion(Integer idInscripcion) {
         @SuppressWarnings("unchecked")
         List<Object[]> rows = em.createNativeQuery("""
@@ -276,8 +323,10 @@ public class AlumnoRepository {
         }
 
         Object[] r = rows.get(0);
+        Integer idIns = ((Number) r[0]).intValue();
         Integer idAlumno = ((Number) r[1]).intValue();
         String nivelRiesgo = r[7] != null ? r[7].toString() : "Bajo";
+        BigDecimal[] u = getUnidadesMapa(idIns);
 
         @SuppressWarnings("unchecked")
         List<Object[]> trayRows = em.createNativeQuery("""
@@ -302,7 +351,7 @@ public class AlumnoRepository {
                 : "Atención: se sugiere seguimiento cercano y canalización a Tutoría académica.";
 
         return Optional.of(new AlumnoFicha(
-                ((Number) r[0]).intValue(),
+                idIns,
                 idAlumno,
                 (String) r[2],
                 (String) r[3],
@@ -311,6 +360,7 @@ public class AlumnoRepository {
                 (String) r[6],
                 nivelRiesgo,
                 r[8] != null ? (BigDecimal) r[8] : BigDecimal.ZERO,
+                u[0], u[1], u[2], u[3], u[4], u[5],
                 r[9] != null ? (BigDecimal) r[9] : BigDecimal.ZERO,
                 r[10] != null ? ((Number) r[10]).intValue() : 0,
                 r[11] != null ? ((Number) r[11]).intValue() : 0,

@@ -8,8 +8,11 @@ public record AddAlumnoManualRequest(
         @NotBlank String matricula,
         @NotBlank String nombreCompleto,
         @NotNull Integer idMateriaGrupo,
-        @NotNull BigDecimal unidad1,
-        @NotNull BigDecimal unidad2,
-        @NotNull BigDecimal unidad3,
-        @NotNull BigDecimal asistenciaPorcentaje
+        BigDecimal unidad1,
+        BigDecimal unidad2,
+        BigDecimal unidad3,
+        BigDecimal unidad4,
+        BigDecimal unidad5,
+        BigDecimal unidad6,
+        BigDecimal asistenciaPorcentaje
 ) {}

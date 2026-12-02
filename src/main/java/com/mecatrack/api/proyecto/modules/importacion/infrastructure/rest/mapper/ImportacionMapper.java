@@ -14,12 +14,18 @@ import java.util.List;
 public class ImportacionMapper {
 
     public FilaImportacionAlumno toFilaDomain(FilaImportacionRequest req) {
+        String matricula = req.matricula() != null ? req.matricula().trim() : null;
+        String nombreCompleto = req.nombreCompleto() != null ? req.nombreCompleto().trim() : null;
+
         return new FilaImportacionAlumno(
-                req.matricula().trim(),
-                req.nombreCompleto().trim(),
+                matricula,
+                nombreCompleto,
                 req.unidad1(),
                 req.unidad2(),
                 req.unidad3(),
+                req.unidad4(),
+                req.unidad5(),
+                req.unidad6(),
                 req.asistenciaPorcentaje()
         );
     }
@@ -31,6 +37,9 @@ public class ImportacionMapper {
                 f.getUnidad1(),
                 f.getUnidad2(),
                 f.getUnidad3(),
+                f.getUnidad4(),
+                f.getUnidad5(),
+                f.getUnidad6(),
                 f.getAsistenciaPorcentaje()
         );
     }

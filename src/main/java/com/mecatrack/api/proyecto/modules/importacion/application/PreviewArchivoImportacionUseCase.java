@@ -36,7 +36,11 @@ public class PreviewArchivoImportacionUseCase {
         }
 
         String formato = lower.endsWith(".xlsx") ? "XLSX" : "CSV";
-        List<String> columnas = List.of("Matricula", "NombreCompleto", "Unidad1", "Unidad2", "Unidad3", "AsistenciaPorcentaje");
+        List<String> columnas = List.of(
+                "Matricula", "NombreCompleto",
+                "Unidad1", "Unidad2", "Unidad3", "Unidad4", "Unidad5", "Unidad6",
+                "AsistenciaPorcentaje"
+        );
         List<String> advertencias = new ArrayList<>();
         List<FilaImportacionAlumno> filas = new ArrayList<>();
 
@@ -48,22 +52,28 @@ public class PreviewArchivoImportacionUseCase {
                     numLinea++;
                     if (linea.isBlank()) continue;
 
-                    String[] partes = linea.split("[,;]");
+                    String[] partes = linea.split("[,;]", -1);
                     if (numLinea == 1 && partes[0].trim().equalsIgnoreCase("matricula")) {
                         continue; // Encabezado
                     }
-                    if (partes.length < 6) {
-                        advertencias.add("Línea " + numLinea + " omitida por columnas incompletas.");
+                    if (partes.length < 2) {
+                        advertencias.add("Línea " + numLinea + " omitida por falta de matrícula o nombre.");
                         continue;
                     }
                     try {
+                        BigDecimal u1 = parseDecimalOrNull(partes, 2);
+                        BigDecimal u2 = parseDecimalOrNull(partes, 3);
+                        BigDecimal u3 = parseDecimalOrNull(partes, 4);
+                        BigDecimal u4 = parseDecimalOrNull(partes, 5);
+                        BigDecimal u5 = parseDecimalOrNull(partes, 6);
+                        BigDecimal u6 = parseDecimalOrNull(partes, 7);
+                        BigDecimal asist = parseDecimalOrNull(partes, 8);
+
                         filas.add(new FilaImportacionAlumno(
                                 partes[0].trim(),
                                 partes[1].trim(),
-                                new BigDecimal(partes[2].trim()),
-                                new BigDecimal(partes[3].trim()),
-                                new BigDecimal(partes[4].trim()),
-                                new BigDecimal(partes[5].trim())
+                                u1, u2, u3, u4, u5, u6,
+                                asist
                         ));
                     } catch (NumberFormatException ex) {
                         advertencias.add("Línea " + numLinea + " omitida por valores numéricos inválidos.");
@@ -80,5 +90,16 @@ public class PreviewArchivoImportacionUseCase {
                 nombre, formato, columnas, filas.size(), advertencias, filas
         );
         return mapper.toPreviewResponse(preview);
+    }
+
+    private BigDecimal parseDecimalOrNull(String[] partes, int index) {
+        if (index >= partes.length) {
+            return null;
+        }
+        String val = partes[index].trim();
+        if (val.isEmpty() || "null".equalsIgnoreCase(val) || "-".equals(val)) {
+            return null;
+        }
+        return new BigDecimal(val);
     }
 }

@@ -13,6 +13,12 @@ public class AlumnoFicha {
     private String periodoNombre;
     private String nivelRiesgo;
     private BigDecimal promedioGeneral;
+    private BigDecimal unidad1;
+    private BigDecimal unidad2;
+    private BigDecimal unidad3;
+    private BigDecimal unidad4;
+    private BigDecimal unidad5;
+    private BigDecimal unidad6;
     private BigDecimal asistenciaPorcentaje;
     private int totalAsistencias;
     private int totalAusencias;
@@ -29,6 +35,12 @@ public class AlumnoFicha {
             String periodoNombre,
             String nivelRiesgo,
             BigDecimal promedioGeneral,
+            BigDecimal unidad1,
+            BigDecimal unidad2,
+            BigDecimal unidad3,
+            BigDecimal unidad4,
+            BigDecimal unidad5,
+            BigDecimal unidad6,
             BigDecimal asistenciaPorcentaje,
             int totalAsistencias,
             int totalAusencias,
@@ -44,6 +56,12 @@ public class AlumnoFicha {
         this.periodoNombre = periodoNombre;
         this.nivelRiesgo = nivelRiesgo;
         this.promedioGeneral = promedioGeneral;
+        this.unidad1 = unidad1;
+        this.unidad2 = unidad2;
+        this.unidad3 = unidad3;
+        this.unidad4 = unidad4;
+        this.unidad5 = unidad5;
+        this.unidad6 = unidad6;
         this.asistenciaPorcentaje = asistenciaPorcentaje;
         this.totalAsistencias = totalAsistencias;
         this.totalAusencias = totalAusencias;
@@ -60,6 +78,12 @@ public class AlumnoFicha {
     public String getPeriodoNombre() { return periodoNombre; }
     public String getNivelRiesgo() { return nivelRiesgo; }
     public BigDecimal getPromedioGeneral() { return promedioGeneral; }
+    public BigDecimal getUnidad1() { return unidad1; }
+    public BigDecimal getUnidad2() { return unidad2; }
+    public BigDecimal getUnidad3() { return unidad3; }
+    public BigDecimal getUnidad4() { return unidad4; }
+    public BigDecimal getUnidad5() { return unidad5; }
+    public BigDecimal getUnidad6() { return unidad6; }
     public BigDecimal getAsistenciaPorcentaje() { return asistenciaPorcentaje; }
     public int getTotalAsistencias() { return totalAsistencias; }
     public int getTotalAusencias() { return totalAusencias; }
